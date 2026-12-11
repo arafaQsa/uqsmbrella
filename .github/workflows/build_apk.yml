@@ -19,25 +19,9 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter create . --org com.arafa.uqsmbrella --project-name uqsmbrella
-      - name: Configure Maven Mirrors and Gradle Workers
+      - name: Patch settings.gradle.kts to use Google Maven Mirror
         run: |
-          mkdir -p ~/.gradle
-          cat << 'EOF' > ~/.gradle/init.gradle
-          allprojects {
-              buildscript {
-                  repositories {
-                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-                      google()
-                      mavenCentral()
-                  }
-              }
-              repositories {
-                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-                  google()
-                  mavenCentral()
-              }
-          }
-          EOF
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n        mavenCentral()|g' android/settings.gradle.kts
       - run: flutter pub get
       - name: Build APK
         env:

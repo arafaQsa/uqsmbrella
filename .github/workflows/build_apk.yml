@@ -17,9 +17,32 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          cache: true
       - run: flutter create . --org com.arafa.uqsmbrella --project-name uqsmbrella
+      - name: Configure Maven Mirrors and Gradle Workers
+        run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      google()
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build APK
+        env:
+          ORG_GRADLE_PROJECT_org.gradle.workers.max: "1"
+        run: flutter build apk --release --no-pub
       - uses: actions/upload-artifact@v4
         with:
           name: uqsmbrella-release-apk

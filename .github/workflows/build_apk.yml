@@ -19,21 +19,11 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter create . --org com.arafa.uqsmbrella --project-name uqsmbrella
-      - name: Patch Gradle repositories and compileSdk 35
+      - name: Configure Gradle repositories and compileSdk 35
         run: |
           sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n        mavenCentral()|g' android/settings.gradle.kts
-          cat << 'EOF' >> android/build.gradle.kts
-
-          subprojects {
-              afterEvaluate {
-                  if (extensions.findByName("android") != null) {
-                      configure<com.android.build.gradle.BaseExtension> {
-                          compileSdkVersion(35)
-                      }
-                  }
-              }
-          }
-          EOF
+          grep -q 'compileSdk = flutter\.compileSdkVersion' android/app/build.gradle.kts || { echo "Expected Flutter compileSdk setting was not found." >&2; exit 1; }
+          sed -i 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 35/' android/app/build.gradle.kts
       - run: flutter pub get
       - name: Build APK
         env:

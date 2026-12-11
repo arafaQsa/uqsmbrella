@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   web_socket_channel: ^3.0.1
-  record: ^5.1.2
+  record: ^6.0.0
   flutter_pcm_sound: ^3.1.4
   permission_handler: ^11.3.1
   shared_preferences: ^2.3.2

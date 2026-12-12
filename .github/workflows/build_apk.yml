@@ -2,34 +2,57 @@ name: Build uqsmbrella APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
+
+env:
+  # عامل Gradle واحد لتفادي 429 Too Many Requests من Maven Central.
+  ORG_GRADLE_PROJECT_org.gradle.workers.max: "1"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
-      - run: flutter create . --org com.arafa.uqsmbrella --project-name uqsmbrella
-      - name: Configure Gradle repositories and compileSdk 35
+
+      - name: Flutter version
+        run: flutter --version
+
+      # إصدارات AGP/Gradle/Kotlin التي يشترطها Flutter تتغير مع كل إصدار، لذلك نأخذها
+      # من قالب Flutter المثبّت ثم نعيد تطبيق: compileSdk/minSdk/targetSdk، مرآة Maven،
+      # عامل Gradle واحد، وفرض compileSdk على مكتبات الإضافات (plugins.withId).
+      - name: Sync Android Gradle files with Flutter template
+        run: python3 tool/sync_android_template.py
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
         run: |
-          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n        mavenCentral()|g' android/settings.gradle.kts
-          grep -q 'compileSdk = flutter\.compileSdkVersion' android/app/build.gradle.kts || { echo "Expected Flutter compileSdk setting was not found." >&2; exit 1; }
-          sed -i 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 35/' android/app/build.gradle.kts
-      - run: flutter pub get
-      - name: Build APK
-        env:
-          ORG_GRADLE_PROJECT_org.gradle.workers.max: "1"
-        run: flutter build apk --release --no-pub
-      - uses: actions/upload-artifact@v4
+          set -o pipefail
+          if ! flutter build apk --release; then
+            echo "::warning::البناء فشل مع compileSdk=35؛ إعادة المحاولة مع compileSdk=36 (قد تتطلبه مكتبات AndroidX الأحدث)."
+            UQ_COMPILE_SDK=36 flutter build apk --release
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: uqsmbrella-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
